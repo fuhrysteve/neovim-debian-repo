@@ -1,0 +1,5 @@
+repo/
+output/
+deb-*/
+nvim-*/
+*.tar.gz

@@ -1,0 +1,6 @@
+Origin: Stephen Fuhry
+Label: Stephen Fuhry Neovim Repo
+Codename: stable
+Architectures: amd64 arm64 source
+Components: main
+Description: Neovim Debian Repo by Stephen Fuhry

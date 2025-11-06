@@ -1,0 +1,64 @@
+name: Build and Publish Neovim Debian Repo
+
+on:
+  schedule:
+    - cron: "0 3 * * 0"  # every Sunday 3 AM UTC
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # needed to push to gh-pages
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y jq reprepro curl dpkg-dev gnupg
+
+      - name: Get latest Neovim release tag
+        id: neovim_version
+        run: |
+          tag=$(curl -s https://api.github.com/repos/neovim/neovim/releases/latest | jq -r .tag_name)
+          echo "tag=$tag" >> $GITHUB_OUTPUT
+
+      - name: Build .deb packages
+        run: |
+          mkdir -p output
+          chmod +x scripts/build_deb.sh
+
+          # Build amd64
+          ./scripts/build_deb.sh ${{ steps.neovim_version.outputs.tag }} amd64
+
+          # Build arm64
+          ./scripts/build_deb.sh ${{ steps.neovim_version.outputs.tag }} arm64
+
+      - name: Prepare repo directory
+        run: |
+          mkdir -p repo/conf
+          cp conf/distributions repo/conf/
+          touch repo/.nojekyll
+
+          for f in output/*.deb; do
+            reprepro -b repo includedeb stable "$f"
+          done
+
+      - name: Configure Git
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+
+      - name: Publish to gh-pages
+        run: |
+          rm -rf .git/refs/remotes/origin/gh-pages
+          git fetch origin gh-pages || true
+          git checkout gh-pages || git checkout --orphan gh-pages
+          rm -rf *
+          cp -r repo/* .
+          git add .
+          git commit -m "Update Neovim to ${{ steps.neovim_version.outputs.tag }}" || echo "No changes"
+          git push origin gh-pages
+
